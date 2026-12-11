@@ -51,7 +51,7 @@ try {
   confere(ativo === 'activated' || ativo === 'activating', 'service worker registrado (' + ativo + ')');
   await espera(1200);
   const guardados = await js("caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.open(k).then(function(c){return c.keys()}).then(function(r){return k+':'+r.length})}))})");
-  confere(guardados.some((g) => /^kana-na-mao-0\.1\.0:1[01]$/.test(g)), 'arquivos do app guardados (' + guardados.join(', ') + ')');
+  confere(guardados.some((g) => /^kana-na-mao-\d+\.\d+\.\d+:1[01]$/.test(g)), 'arquivos do app guardados (' + guardados.join(', ') + ')');
   const nome = await js("fetch('manifest.webmanifest').then(function(r){return r.json()}).then(function(m){return m.name+' | '+m.display+' | '+m.icons.length})");
   confere(nome === 'Kana na Mão | standalone | 3', 'manifesto lido: ' + nome);
 

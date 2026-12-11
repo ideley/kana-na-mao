@@ -1,5 +1,5 @@
 /* Kana na Mão · modo offline. Troque VERSAO a cada publicação para o app buscar os arquivos novos. */
-var VERSAO = 'kana-na-mao-0.1.0';
+var VERSAO = 'kana-na-mao-0.2.0';
 var CASCA = ['./', './index.html', './styles.css', './data.js', './srs.js', './app.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

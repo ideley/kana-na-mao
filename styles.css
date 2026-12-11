@@ -75,6 +75,11 @@ h1{font-size:34px;line-height:1.08;letter-spacing:-.025em;margin-top:6px}
 .passos li > span{flex:0 0 28px;height:28px;border-radius:50%;background:var(--red);color:var(--on-red);display:grid;place-items:center;font-weight:700;font-size:14px}
 .boas .btn{margin-top:18px}
 
+.aviso-teste{padding:14px 16px;margin-top:14px}
+.aviso-teste p{font-size:14.5px;color:var(--muted)}
+.aviso-teste p b{color:var(--ink)}
+.aviso-teste .chave{margin-top:4px}
+
 /* hoje */
 .sessao-card{padding:20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 18px;align-items:center}
 .sessao-card .btn{grid-column:1/-1}

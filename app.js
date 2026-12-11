@@ -1,4 +1,4 @@
-/* Kana na Mão · app de hiragana (protótipo 0.1).
+/* Kana na Mão · app de hiragana (protótipo 0.2).
    Telas: boas-vindas, hoje, sessão, fim, tabela e desafio do kit. O progresso fica no localStorage. */
 (function () {
   'use strict';
@@ -15,6 +15,15 @@
   var $sheetCorpo = document.getElementById('sheet-corpo');
 
   var estado, tela = 'hoje', sessao = null, resumo = null, desafio = null, sheetAberto = null, confirmandoZerar = false;
+  var VERSAO = '0.2.0';
+
+  /* Teste com alunos: o progresso vai para um Google Forms da conta da Code, com o código do kit (A01 a A10), sem nome. */
+  var TESTE = {
+    url: 'https://docs.google.com/forms/d/e/1FAIpQLSc6YrEGccGMmCcNfO4dHpp1rLxyVxW1tl-Qb6iXaCJ8FBrhTA/formResponse',
+    campos: { aluno: 'entry.265923727', evento: 'entry.1707495774', aprendidos: 'entry.790278549', sequencia: 'entry.1454494154',
+      detalhes: 'entry.1576930730', dia: 'entry.1030667961', dias: 'entry.1319735802' }
+  };
+  var despachando = false;
 
   var ROTULO = { new: 'Novo', learning: 'Aprendendo', review: 'Aprendido', master: 'Dominado' };
 
@@ -44,6 +53,7 @@
     ORDEM.forEach(function (k) { if (!e.cards[k]) e.cards[k] = S.novo(); });
     e.ajustes = Object.assign(base.ajustes, e.ajustes || {});
     e.log = e.log || {};
+    e.filaEnvio = e.filaEnvio || [];
     return e;
   }
 
@@ -112,6 +122,44 @@
     return estado.log[k] = estado.log[k] || { rev: 0, ok: 0, novos: 0, seg: 0 };
   }
 
+  /* ---------- teste com alunos ---------- */
+  function codigoAluno() {
+    var c = (q.get('aluno') || '').trim().toUpperCase();
+    return /^[A-Z0-9-]{2,12}$/.test(c) ? c : null;
+  }
+
+  function diaDoTeste(agora) {
+    return Math.round((S.fimDoDia(agora) - S.fimDoDia(estado.teste.inicio || agora)) / S.DIA) + 1;
+  }
+
+  function diasComEstudo() {
+    return Object.keys(estado.log).filter(function (k) { var l = estado.log[k]; return l && ((l.rev || 0) + (l.novos || 0)) > 0; }).length;
+  }
+
+  /* Guarda o envio numa fila no aparelho e despacha quando houver internet. */
+  function enviarProgresso(evento, extra) {
+    if (DEMO || !estado.teste || !estado.teste.envio) return;
+    var agora = Date.now(), n = contagem();
+    var det = { v: VERSAO, dominados: n.dominados, aprendendo: n.aprendendo, kit: estado.ajustes.kit, quando: new Date(agora).toISOString() };
+    if (extra) Object.keys(extra).forEach(function (k) { det[k] = extra[k]; });
+    estado.filaEnvio = (estado.filaEnvio || []).concat([{
+      aluno: estado.teste.aluno, evento: evento, aprendidos: n.aprendidos, sequencia: S.sequencia(estado.log, agora),
+      detalhes: JSON.stringify(det), dia: diaDoTeste(agora), dias: diasComEstudo()
+    }]).slice(-60);
+    salvar(); despachar();
+  }
+
+  function despachar() {
+    if (despachando || !estado.filaEnvio || !estado.filaEnvio.length || navigator.onLine === false) return;
+    despachando = true;
+    var item = estado.filaEnvio[0], corpo = new URLSearchParams();
+    Object.keys(TESTE.campos).forEach(function (c) { corpo.append(TESTE.campos[c], String(item[c])); });
+    fetch(TESTE.url, { method: 'POST', mode: 'no-cors', body: corpo }).then(function () {
+      estado.filaEnvio.shift(); salvar(); despachando = false; despachar();
+    }).catch(function () { despachando = false; });
+  }
+  window.addEventListener('online', despachar);
+
   /* ---------- tema ---------- */
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function aplicarTema() {
@@ -157,6 +205,8 @@
         '<li><span>3</span>Monte palavras com as peças do kit.</li>' +
       '</ol>' +
       '<label class="chave"><input type="checkbox" id="temKit"' + (estado.ajustes.kit || kit ? ' checked' : '') + '><span class="chave-ui" aria-hidden="true"></span>Tenho o kit com as peças</label>' +
+      (estado.teste ? '<div class="card aviso-teste"><p><b>Teste de 14 dias.</b> O app envia seu progresso com o código ' + estado.teste.aluno + ', sem nome nem contato.</p>' +
+        '<label class="chave"><input type="checkbox" id="envioTeste"' + (estado.teste.envio ? ' checked' : '') + '><span class="chave-ui" aria-hidden="true"></span>Enviar meu progresso</label></div>' : '') +
       '<button class="btn primario largo" data-acao="comecar">Começar pelas vogais</button>' +
     '</section>';
   }
@@ -367,8 +417,10 @@
       segmento('Tema', 'tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']]) +
       chaveHTML('Tenho o kit com as peças', 'kit') +
       (temVoz ? chaveHTML('Falar a leitura ao mostrar', 'vozAuto') : '') +
+      (estado.teste ? '<label class="chave"><input type="checkbox" data-acao="envio-teste"' + (estado.teste.envio ? ' checked' : '') + '><span class="chave-ui" aria-hidden="true"></span>Enviar meu progresso do teste (' + estado.teste.aluno + ')</label>' : '') +
       '<button class="btn perigo largo" data-acao="zerar">' + (confirmandoZerar ? 'Toque de novo para apagar tudo' : 'Zerar progresso') + '</button>' +
-      '<p class="sobre">Kana na Mão · protótipo 0.1 · nome provisório<br>O progresso fica salvo só neste aparelho.</p>';
+      '<p class="sobre">Kana na Mão · protótipo 0.2 · nome provisório<br>O progresso fica salvo neste aparelho.' +
+      (estado.teste ? ' No teste, ele também vai para a planilha do teste com o código ' + estado.teste.aluno + ', sem nome.' : '') + '</p>';
   }
 
   function proximaTxt(c) {
@@ -465,11 +517,13 @@
   function terminar() {
     var agora = Date.now();
     if (sessao) {
-      logHoje(agora).seg += Math.round((agora - sessao.inicio) / 1000);
+      var seg = Math.round((agora - sessao.inicio) / 1000);
+      logHoje(agora).seg += seg;
       resumo = {
         respostas: sessao.respostas, faceis: sessao.faceis, novos: sessao.novos,
         pendentes: ORDEM.filter(function (k) { return estado.cards[k].s === 'learning'; }).length
       };
+      enviarProgresso('sessao', { respostas: sessao.respostas, faceis: sessao.faceis, novos: sessao.novos, seg: seg });
     }
     sessao = null; salvar();
     ir('fim');
@@ -512,8 +566,10 @@
     switch (a) {
       case 'ir': if (!$sheet.hidden) { $sheet.hidden = true; sheetAberto = null; } ir(b.getAttribute('data-tela')); break;
       case 'comecar':
-        var cx = document.getElementById('temKit');
-        estado.ajustes.kit = !!(cx && cx.checked); estado.inicio = Date.now(); salvar(); iniciarSessao(); break;
+        var cx = document.getElementById('temKit'), ce = document.getElementById('envioTeste');
+        estado.ajustes.kit = !!(cx && cx.checked); estado.inicio = Date.now();
+        if (estado.teste) estado.teste.envio = !!(ce && ce.checked);
+        salvar(); enviarProgresso('inicio'); iniciarSessao(); break;
       case 'fechar-folha': fecharSheet(); break;
       case 'sessao': iniciarSessao(); break;
       case 'adiantar': iniciarSessao(true); break;
@@ -564,6 +620,8 @@
       render();
     } else if (a === 'ajuste-chave') {
       estado.ajustes[t.getAttribute('data-chave')] = t.checked; salvar();
+    } else if (a === 'envio-teste' && estado.teste) {
+      estado.teste.envio = t.checked; salvar(); if (t.checked) despachar();
     }
   });
 
@@ -586,6 +644,12 @@
 
   /* ---------- início ---------- */
   estado = DEMO ? semearDemo() : carregar();
+  var cod = codigoAluno();
+  if (cod) {
+    if (!estado.teste) estado.teste = { aluno: cod, envio: true, inicio: Date.now(), abriu: '' };
+    else estado.teste.aluno = cod;
+    salvar();
+  }
   if (q.get('kit') && !estado.inicio) estado.ajustes.kit = true;
   aplicarTema();
   tela = estado.inicio ? 'hoje' : 'boas';
@@ -622,5 +686,10 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !DEMO) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* segue sem modo offline */ });
   }
+  // teste com alunos: um registro de abertura por dia e o que ficou na fila sem internet
+  if (estado.teste && estado.teste.abriu !== S.chaveDia(Date.now())) {
+    estado.teste.abriu = S.chaveDia(Date.now()); enviarProgresso('abriu');
+  }
+  despachar();
   raiz.setAttribute('data-ok', '1');
 })();
